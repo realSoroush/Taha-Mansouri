@@ -108,79 +108,46 @@ test('temporary download is opt-in, GET-only, and signs only the course PDF with
   assert.equal((await download('GET')).headers.Location, '/courses/customer-objections/return/?download=unavailable');
 });
 
-test('video uses a separate merchant and order, and only a paid video buyer can play', async t => {
-  const site = 'https://taha.example';
-  const db = 'https://storage.example';
-  for (const [key, value] of Object.entries({
-    COURSE_SITE_URL: site, VITE_SUPABASE_URL: db, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test',
-    ZARINPAL_MERCHANT_ID: 'pdf-merchant', ZARINPAL_SEGMENTATION_MERCHANT_ID: 'video-merchant',
-    SEGMENTATION_CHECKOUT_ENABLED: 'true', COURSE_EXTERNAL_DOWNLOAD_ENABLED: 'true',
-  })) {
+test('hosted video uses only its own payment URL, signs the fixed MP4, and needs no merchant or order', async t => {
+  const env = {
+    VITE_SUPABASE_URL: 'https://storage.example',
+    SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test',
+    VITE_SEGMENTATION_PAYMENT_LINK: undefined,
+    ZARINPAL_MERCHANT_ID: undefined,
+    COURSE_SITE_URL: undefined,
+    COURSE_EXTERNAL_DOWNLOAD_ENABLED: undefined,
+  };
+  for (const [key, value] of Object.entries(env)) {
     const previous = process.env[key];
-    process.env[key] = value;
+    if (value === undefined) delete process.env[key]; else process.env[key] = value;
     t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
   }
-  const authority = 'A00000000000000000000000000000000001';
+
   const path = '/object/sign/course-videos/customer-segmentation/course.mp4';
-  let row, videoReady = false, signed = 0;
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
-    const { pathname, searchParams } = new URL(url);
-    const body = init.body ? JSON.parse(init.body) : null;
-    if (pathname.includes('/object/sign/')) {
-      assert.equal(pathname, '/storage/v1' + path);
-      assert.equal(body.expiresIn, 3600);
-      signed++;
-      return videoReady ? Response.json({ signedURL: path + '?token=temporary' }) : new Response(null, { status: 404 });
-    }
-    if (pathname.endsWith('/request.json')) {
-      assert.equal(body.merchant_id, 'video-merchant');
-      assert.equal(body.amount, 29000000);
-      assert.equal(new URL(body.callback_url).searchParams.get('product'), 'customer-segmentation');
-      return Response.json({ data: { code: 100, authority } });
-    }
-    if (pathname.endsWith('/verify.json')) {
-      assert.equal(body.merchant_id, 'video-merchant');
-      assert.equal(body.amount, 29000000);
-      assert.equal(body.authority, authority);
-      return Response.json({ data: { code: 100, ref_id: 12 } });
-    }
-    if (pathname.endsWith('/course_orders')) {
-      if (init.method === 'POST') row = { ...body };
-      if (searchParams.get('product_slug') && searchParams.get('product_slug') !== 'eq.' + row.product_slug) return Response.json([]);
-      if (init.method === 'PATCH') Object.assign(row, body);
-      return Response.json(row ? [row] : []);
-    }
-    throw new Error('unexpected request');
+  let fail = false;
+  const storage = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://storage.example/storage/v1' + path);
+    assert.equal(JSON.parse(init.body).expiresIn, 3600);
+    assert.equal(init.headers.apikey, 'sb_secret_test');
+    return fail ? new Response(null, { status: 404 }) : Response.json({ signedURL: path + '?token=temporary' });
   });
-  const product = '&product=customer-segmentation';
-  async function call(query, method = 'GET', headers = {}) {
-    const result = { headers: {} };
-    const res = { setHeader(k, v) { result.headers[k] = v; }, status(v) { result.code = v; return this; },
-      json(data) { result.data = data; }, end() {} };
-    await handler({ url: '/api/course-purchase?' + query, method, headers }, res);
-    return result;
+  async function call(method = 'GET') {
+    const out = { headers: {} };
+    const res = { setHeader(k, v) { out.headers[k] = v; }, status(v) { out.code = v; return this; },
+      json(data) { out.data = data; } };
+    await handler({ url: '/api/course-purchase?action=external-video&path=ignored', method, headers: {} }, res);
+    return out;
   }
-  assert.equal((await call('action=external-download' + product)).code, 404);
-  assert.equal((await call('action=status&product=unknown')).code, 404);
-  assert.equal(signed, 0);
-  assert.equal((await call('action=start' + product, 'POST', { origin: site })).code, 503);
-  assert.equal(row, undefined);
-  videoReady = true;
-  const start = await call('action=start' + product, 'POST', { origin: site });
-  assert.equal(start.code, 200);
-  assert.equal(row.product_slug, 'customer-segmentation');
-  const order = '&order=' + start.data.order;
-  const cookie = start.headers['Set-Cookie'].split(';')[0];
-  const play = 'action=play' + product + order;
-  assert.equal((await call(play, 'GET', { cookie })).code, 409);
-  assert.equal((await call('action=download' + order, 'GET', { cookie })).code, 404);
-  assert.equal(signed, 2);
-  const callback = await call('action=callback' + product + order + '&Status=OK&Authority=' + authority);
-  assert.equal(callback.headers.Location, '/courses/customer-segmentation/return/?order=' + start.data.order + '&result=paid');
-  assert.equal((await call(play)).code, 404);
-  const asset = await call(play, 'GET', { cookie });
-  assert.equal(asset.code, 200);
-  assert.equal(asset.headers['Cache-Control'], 'private, no-store');
-  assert.equal(asset.data.url, db + '/storage/v1' + path + '?token=temporary');
-  assert.equal(signed, 3);
+  assert.equal((await call()).code, 404);
+  process.env.VITE_SEGMENTATION_PAYMENT_LINK = 'http://pay.example/video';
+  assert.equal((await call()).code, 404);
+  process.env.VITE_SEGMENTATION_PAYMENT_LINK = 'https://pay.example/video';
+  assert.equal((await call('POST')).code, 404);
+  assert.equal(storage.mock.callCount(), 0);
+  const video = await call();
+  assert.equal(video.code, 200);
+  assert.equal(video.headers['Cache-Control'], 'private, no-store');
+  assert.equal(video.data.url, 'https://storage.example/storage/v1' + path + '?token=temporary');
+  fail = true;
+  assert.deepEqual((await call()).data, { error: 'unavailable' });
 });
