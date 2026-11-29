@@ -4,7 +4,6 @@ import product from '../src/customer-objections.json' with { type: 'json' };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const authorityPattern = /^[A-Za-z0-9]{20,80}$/;
 const pdfObject = 'course-downloads/customer-objections/guide-v5.pdf';
-const videoObject = 'course-videos/customer-segmentation/course.mp4';
 const apiRoot = 'https://api.zarinpal.com/pg/v4/payment/';
 const hash = token => createHash('sha256').update(token).digest('hex');
 const cookieName = id => '__Host-taha-order-' + id;
@@ -30,15 +29,21 @@ export default async function handler(req, res) {
   const merchant = process.env.ZARINPAL_MERCHANT_ID?.trim();
   const enabled = process.env.COURSE_CHECKOUT_ENABLED === 'true';
   const temporaryDownload = action === 'external-download';
-  const hostedVideo = action === 'external-video';
+  const hostedVideo = action === 'external-video-download';
   if (hostedVideo) {
-    // Same hosted-link model as the PDF: a return visit is not proof of payment.
-    // Use the same environment variable for the public purchase link and delivery.
-    let link;
-    try { link = new URL(process.env.VITE_SEGMENTATION_PAYMENT_LINK ?? ''); } catch { /* Disabled. */ }
-    if (req.method !== 'GET' || link?.protocol !== 'https:' || link.username || link.password) {
+    const httpsUrl = value => {
+      try {
+        const url = new URL(value ?? '');
+        return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+      } catch { return null; }
+    };
+    if (req.method !== 'GET' || !httpsUrl(process.env.VITE_SEGMENTATION_PAYMENT_LINK)) {
       return send(404, { error: 'unavailable' });
     }
+    const quality = route.get('quality');
+    if (quality !== '480p' && quality !== '720p') return send(400, { error: 'quality' });
+    const destination = httpsUrl(quality === '480p' ? process.env.SEGMENTATION_DOWNLOAD_480P_URL : process.env.SEGMENTATION_DOWNLOAD_720P_URL);
+    return redirect(destination ?? '/courses/customer-segmentation/return/?download=unavailable');
   }
   if (temporaryDownload && (req.method !== 'GET' || process.env.COURSE_EXTERNAL_DOWNLOAD_ENABLED !== 'true')) {
     return send(404, { error: 'unavailable' });
@@ -48,7 +53,7 @@ export default async function handler(req, res) {
     return redirect('/courses/' + product.slug + '/return/?download=unavailable');
   };
   if (temporaryDownload && (!db || !key)) return downloadUnavailable('missing-storage-config');
-  if (!db || !key || (!temporaryDownload && !hostedVideo && (!merchant || !rawOrigin))) return send(503, { error: 'unavailable' });
+  if (!db || !key || (!temporaryDownload && (!merchant || !rawOrigin))) return send(503, { error: 'unavailable' });
   try {
     const tables = db + '/rest/v1/course_orders';
     const common = { apikey: key, ...(key.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + key }), 'Content-Type': 'application/json' };
@@ -61,17 +66,15 @@ export default async function handler(req, res) {
       body: JSON.stringify({ merchant_id: merchant, ...params }),
     });
     async function signAsset() {
-      const object = hostedVideo ? videoObject : pdfObject;
-      const path = await request(db + '/storage/v1/object/sign/' + object, {
-        method: 'POST', headers: common, body: JSON.stringify({ expiresIn: hostedVideo ? 3600 : 120 }),
+      const path = await request(db + '/storage/v1/object/sign/' + pdfObject, {
+        method: 'POST', headers: common, body: JSON.stringify({ expiresIn: 120 }),
       });
-      if (typeof path.signedURL !== 'string' || !path.signedURL.startsWith('/object/sign/' + object + '?')) throw new Error('SIGNING');
-      return db + '/storage/v1' + path.signedURL + (hostedVideo ? '' : '&download=customer-objections.pdf');
+      if (typeof path.signedURL !== 'string' || !path.signedURL.startsWith('/object/sign/' + pdfObject + '?')) throw new Error('SIGNING');
+      return db + '/storage/v1' + path.signedURL + '&download=customer-objections.pdf';
     }
 
     // Explicitly public in temporary hosted-link mode; never accepts a path from the browser.
     if (temporaryDownload) return redirect(await signAsset());
-    if (hostedVideo) return send(200, { url: await signAsset() });
 
     const origin = new URL(rawOrigin);
     if (origin.protocol !== 'https:' || origin.username || origin.password) throw new Error('CONFIG');
@@ -134,10 +137,6 @@ export default async function handler(req, res) {
     }
     return send(200, { paid: Boolean(order.paid_at) });
   } catch (error) {
-    if (hostedVideo) {
-      console.warn('[course-video]', { reason: 'storage-signing', status: error.status });
-      return send(503, { error: 'unavailable' });
-    }
     if (temporaryDownload) return downloadUnavailable(error.message === 'SIGNING' ? 'invalid-signing-response' : 'storage-request', error.status);
     if (req.method === 'GET' && action === 'callback' && uuid.test(id)) return redirect(resultUrl(id, 'pending'));
     return send(503, { error: 'unavailable' });

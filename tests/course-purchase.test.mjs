@@ -108,46 +108,34 @@ test('temporary download is opt-in, GET-only, and signs only the course PDF with
   assert.equal((await download('GET')).headers.Location, '/courses/customer-objections/return/?download=unavailable');
 });
 
-test('hosted video uses only its own payment URL, signs the fixed MP4, and needs no merchant or order', async t => {
+test('video downloads redirect only to configured HTTPS files and do not need Supabase', async t => {
   const env = {
-    VITE_SUPABASE_URL: 'https://storage.example',
-    SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test',
-    VITE_SEGMENTATION_PAYMENT_LINK: undefined,
-    ZARINPAL_MERCHANT_ID: undefined,
-    COURSE_SITE_URL: undefined,
-    COURSE_EXTERNAL_DOWNLOAD_ENABLED: undefined,
+    VITE_SEGMENTATION_PAYMENT_LINK: 'https://pay.example/course',
+    SEGMENTATION_DOWNLOAD_480P_URL: 'https://files.example/480.mp4',
+    SEGMENTATION_DOWNLOAD_720P_URL: 'https://files.example/720.mp4',
+    VITE_SUPABASE_URL: undefined,
+    SUPABASE_SERVICE_ROLE_KEY: undefined,
   };
   for (const [key, value] of Object.entries(env)) {
     const previous = process.env[key];
     if (value === undefined) delete process.env[key]; else process.env[key] = value;
     t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
   }
-
-  const path = '/object/sign/course-videos/customer-segmentation/course.mp4';
-  let fail = false;
-  const storage = t.mock.method(globalThis, 'fetch', async (url, init) => {
-    assert.equal(url, 'https://storage.example/storage/v1' + path);
-    assert.equal(JSON.parse(init.body).expiresIn, 3600);
-    assert.equal(init.headers.apikey, 'sb_secret_test');
-    return fail ? new Response(null, { status: 404 }) : Response.json({ signedURL: path + '?token=temporary' });
-  });
-  async function call(method = 'GET') {
+  const fetchMock = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected fetch'); });
+  async function call(quality, method = 'GET') {
     const out = { headers: {} };
-    const res = { setHeader(k, v) { out.headers[k] = v; }, status(v) { out.code = v; return this; },
-      json(data) { out.data = data; } };
-    await handler({ url: '/api/course-purchase?action=external-video&path=ignored', method, headers: {} }, res);
+    const res = { setHeader(k, v) { out.headers[k] = v; }, status(v) { out.code = v; return this; }, json() {}, end() {} };
+    await handler({ url: '/api/course-purchase?action=external-video-download&quality=' + quality + '&url=https://other.example', method, headers: {} }, res);
     return out;
   }
-  assert.equal((await call()).code, 404);
-  process.env.VITE_SEGMENTATION_PAYMENT_LINK = 'http://pay.example/video';
-  assert.equal((await call()).code, 404);
-  process.env.VITE_SEGMENTATION_PAYMENT_LINK = 'https://pay.example/video';
-  assert.equal((await call('POST')).code, 404);
-  assert.equal(storage.mock.callCount(), 0);
-  const video = await call();
-  assert.equal(video.code, 200);
-  assert.equal(video.headers['Cache-Control'], 'private, no-store');
-  assert.equal(video.data.url, 'https://storage.example/storage/v1' + path + '?token=temporary');
-  fail = true;
-  assert.deepEqual((await call()).data, { error: 'unavailable' });
+  assert.equal((await call('480p')).code, 303);
+  assert.equal((await call('480p')).headers.Location, env.SEGMENTATION_DOWNLOAD_480P_URL);
+  assert.equal((await call('720p')).headers.Location, env.SEGMENTATION_DOWNLOAD_720P_URL);
+  assert.equal((await call('1080p')).code, 400);
+  assert.equal((await call('480p', 'POST')).code, 404);
+  process.env.SEGMENTATION_DOWNLOAD_720P_URL = 'http://files.example/720.mp4';
+  assert.equal((await call('720p')).headers.Location, '/courses/customer-segmentation/return/?download=unavailable');
+  delete process.env.VITE_SEGMENTATION_PAYMENT_LINK;
+  assert.equal((await call('480p')).code, 404);
+  assert.equal(fetchMock.mock.callCount(), 0);
 });
