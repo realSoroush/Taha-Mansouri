@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrowUpLeft, BookOpen, Clock, Film, Layers3, MessageCircle, Play, Users } from 'lucide-react';
+import { ArrowUpLeft, BookOpen, Clock, Download, Film, Layers3, MessageCircle, Users } from 'lucide-react';
 import video from './customer-segmentation.json';
 import pdf from './customer-objections.json';
 import { content } from './content';
@@ -77,8 +76,8 @@ export function VideoCourseProduct() {
     price={money(video.priceToman)} purchaseTitle="نسخهٔ ویدیویی"
     purchase={<>
       {hostedLink ? <>
-        <a className="button" href={hostedLink}>خرید و تماشای دوره <ArrowUpLeft size={18} aria-hidden="true"/></a>
-        <p className="product-payment-note">پرداخت آنلاین · تماشای ویدیو پس از بازگشت به سایت</p>
+        <a className="button" href={hostedLink}>خرید و دانلود دوره <ArrowUpLeft size={18} aria-hidden="true"/></a>
+        <p className="product-payment-note">پرداخت آنلاین · دانلود ویدیو پس از بازگشت به سایت</p>
       </> : <p>فروش آنلاین هنوز فعال نشده است.</p>}
     </>}
     authorRole="مدرس دوره و مشاور کسب‌وکار" factsTitle="در این دوره"
@@ -102,36 +101,28 @@ export function VideoCourseProduct() {
   </ProductPageLayout>;
 }
 
+const videoDownloads = [
+  { quality: '480p', size: '۱۷۴', label: 'نسخهٔ کم‌حجم' },
+  { quality: '720p', size: '۶۴۷', label: 'نسخهٔ باکیفیت' },
+];
+
 export function VideoCourseReturn() {
-  const [busy, setBusy] = useState(false);
-  const [videoUrl, setVideoUrl] = useState('');
-  const [playError, setPlayError] = useState(false);
-
-  async function loadVideo() {
-    setBusy(true);
-    setPlayError(false);
-    setVideoUrl('');
-    try {
-      const response = await fetch('/api/course-purchase?action=external-video', { cache: 'no-store' });
-      if (!response.ok) throw new Error();
-      const { url } = await response.json();
-      const asset = new URL(url);
-      if (asset.protocol !== 'https:') throw new Error();
-      setVideoUrl(asset.href);
-    } catch { setPlayError(true); }
-    finally { setBusy(false); }
-  }
-
+  const unavailable = new URLSearchParams(location.search).get('download') === 'unavailable';
   return <main id="main" className="academy academy-watch">
     <article className="container academy-panel">
       <p className="academy-label"><Film size={18} aria-hidden="true"/> {video.title}</p>
-      <h1>تماشای دورهٔ دسته‌بندی مشتریان</h1>
+      <h1>دانلود دورهٔ دسته‌بندی مشتریان</h1>
       {hostedLink ? <>
-        <p>برای تماشای آموزش، پخش‌کننده را باز کنید.</p>
-        {videoUrl && !playError ? <video className="academy-player" controls playsInline preload="metadata" src={videoUrl} aria-label={video.title} onError={() => setPlayError(true)}/>
-          : <button className="button" disabled={busy} onClick={loadVideo}><Play size={18} aria-hidden="true"/> {busy ? 'در حال آماده‌سازی…' : playError ? 'تلاش دوباره برای پخش' : 'باز کردن پخش‌کننده'}</button>}
-        {playError && <p className="academy-error" role="alert">پخش ویدیو ممکن نشد. دوباره تلاش کنید یا به پشتیبانی واتساپ پیام بدهید.</p>}
-      </> : <p>پخش این دوره هنوز فعال نشده است.</p>}
+        <p>کیفیت دلخواه را انتخاب کن و فایل ویدیو را دانلود کن.</p>
+        {unavailable && <p className="academy-error" role="alert">لینک دانلود این نسخه هنوز در دسترس نیست. نسخهٔ دیگر را امتحان کن یا به پشتیبانی واتساپ پیام بده.</p>}
+        <ul className="academy-downloads">
+          {videoDownloads.map(({ quality, size, label }) => <li key={quality}>
+            <h2>{label} · <bdi>{quality}</bdi></h2>
+            <p>{size} مگابایت · MP4</p>
+            <a className="button" href={'/api/course-purchase?action=external-video-download&quality=' + quality}><Download size={18} aria-hidden="true"/> دانلود {label}</a>
+          </li>)}
+        </ul>
+      </> : <p>دانلود این دوره هنوز فعال نشده است.</p>}
       <div className="academy-watch-actions"><WhatsApp/><a href={segmentationPath} className="academy-text-link">بازگشت به صفحهٔ دوره</a></div>
     </article>
   </main>;
