@@ -123,19 +123,20 @@ test('hosted video uses only its own payment URL, signs the fixed MP4, and needs
     t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
   }
 
-  const path = '/object/sign/course-videos/customer-segmentation/course.mp4';
+  const path = '/object/sign/course-videos/customer-segmentation/Customer_Segmentation_Course_';
+  let quality = '480p';
   let fail = false;
   const storage = t.mock.method(globalThis, 'fetch', async (url, init) => {
-    assert.equal(url, 'https://storage.example/storage/v1' + path);
+    assert.equal(url, 'https://storage.example/storage/v1' + path + quality + '.mp4');
     assert.equal(JSON.parse(init.body).expiresIn, 3600);
     assert.equal(init.headers.apikey, 'sb_secret_test');
-    return fail ? new Response(null, { status: 404 }) : Response.json({ signedURL: path + '?token=temporary' });
+    return fail ? new Response(null, { status: 404 }) : Response.json({ signedURL: path + quality + '.mp4?token=temporary' });
   });
-  async function call(method = 'GET') {
+  async function call(method = 'GET', suffix = '') {
     const out = { headers: {} };
     const res = { setHeader(k, v) { out.headers[k] = v; }, status(v) { out.code = v; return this; },
       json(data) { out.data = data; } };
-    await handler({ url: '/api/course-purchase?action=external-video&path=ignored', method, headers: {} }, res);
+    await handler({ url: '/api/course-purchase?action=external-video&path=ignored' + suffix, method, headers: {} }, res);
     return out;
   }
   assert.equal((await call()).code, 404);
@@ -147,7 +148,10 @@ test('hosted video uses only its own payment URL, signs the fixed MP4, and needs
   const video = await call();
   assert.equal(video.code, 200);
   assert.equal(video.headers['Cache-Control'], 'private, no-store');
-  assert.equal(video.data.url, 'https://storage.example/storage/v1' + path + '?token=temporary');
+  assert.equal(video.data.url, 'https://storage.example/storage/v1' + path + '480p.mp4?token=temporary');
+  assert.equal((await call('GET', '&quality=1080p')).code, 400);
+  quality = '720p';
+  assert.equal((await call('GET', '&quality=720p')).data.url, 'https://storage.example/storage/v1' + path + '720p.mp4?token=temporary');
   fail = true;
-  assert.deepEqual((await call()).data, { error: 'unavailable' });
+  assert.deepEqual((await call('GET', '&quality=720p')).data, { error: 'unavailable' });
 });

@@ -4,7 +4,7 @@ import product from '../src/customer-objections.json' with { type: 'json' };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const authorityPattern = /^[A-Za-z0-9]{20,80}$/;
 const pdfObject = 'course-downloads/customer-objections/guide-v5.pdf';
-const videoObject = 'course-videos/customer-segmentation/course.mp4';
+const videoObjects = new Map(['480p', '720p'].map(quality => [quality, 'course-videos/customer-segmentation/Customer_Segmentation_Course_' + quality + '.mp4']));
 const apiRoot = 'https://api.zarinpal.com/pg/v4/payment/';
 const hash = token => createHash('sha256').update(token).digest('hex');
 const cookieName = id => '__Host-taha-order-' + id;
@@ -31,7 +31,9 @@ export default async function handler(req, res) {
   const enabled = process.env.COURSE_CHECKOUT_ENABLED === 'true';
   const temporaryDownload = action === 'external-download';
   const hostedVideo = action === 'external-video';
+  const videoObject = hostedVideo ? videoObjects.get(route.get('quality') ?? '480p') : undefined;
   if (hostedVideo) {
+    if (!videoObject) return send(400, { error: 'quality' });
     // Same hosted-link model as the PDF: a return visit is not proof of payment.
     // Use the same environment variable for the public purchase link and delivery.
     let link;

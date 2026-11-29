@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowUpLeft, BookOpen, Clock, Film, Layers3, MessageCircle, Play, Users } from 'lucide-react';
 import video from './customer-segmentation.json';
 import pdf from './customer-objections.json';
@@ -104,20 +104,24 @@ export function VideoCourseProduct() {
 
 export function VideoCourseReturn() {
   const [busy, setBusy] = useState(false);
-  const [videoUrl, setVideoUrl] = useState('');
+  const [asset, setAsset] = useState<{ url: string; quality: '480p' | '720p' } | null>(null);
   const [playError, setPlayError] = useState(false);
+  const [mediaError, setMediaError] = useState(false);
+  const player = useRef<HTMLVideoElement>(null);
+  const resume = useRef({ time: 0, playing: false });
 
-  async function loadVideo() {
+  async function loadVideo(quality: '480p' | '720p' = '480p') {
     setBusy(true);
     setPlayError(false);
-    setVideoUrl('');
     try {
-      const response = await fetch('/api/course-purchase?action=external-video', { cache: 'no-store' });
+      const response = await fetch('/api/course-purchase?action=external-video&quality=' + quality, { cache: 'no-store' });
       if (!response.ok) throw new Error();
       const { url } = await response.json();
-      const asset = new URL(url);
-      if (asset.protocol !== 'https:') throw new Error();
-      setVideoUrl(asset.href);
+      const next = new URL(url);
+      if (next.protocol !== 'https:') throw new Error();
+      if (player.current) resume.current = { time: player.current.currentTime, playing: !player.current.paused && !player.current.ended };
+      setMediaError(false);
+      setAsset({ url: next.href, quality });
     } catch { setPlayError(true); }
     finally { setBusy(false); }
   }
@@ -128,9 +132,21 @@ export function VideoCourseReturn() {
       <h1>تماشای دورهٔ دسته‌بندی مشتریان</h1>
       {hostedLink ? <>
         <p>برای تماشای آموزش، پخش‌کننده را باز کنید.</p>
-        {videoUrl && !playError ? <video className="academy-player" controls playsInline preload="metadata" src={videoUrl} aria-label={video.title} onError={() => setPlayError(true)}/>
-          : <button className="button" disabled={busy} onClick={loadVideo}><Play size={18} aria-hidden="true"/> {busy ? 'در حال آماده‌سازی…' : playError ? 'تلاش دوباره برای پخش' : 'باز کردن پخش‌کننده'}</button>}
-        {playError && <p className="academy-error" role="alert">پخش ویدیو ممکن نشد. دوباره تلاش کنید یا به پشتیبانی واتساپ پیام بدهید.</p>}
+        {asset && !mediaError ? <>
+          <video key={asset.url} ref={player} className="academy-player" controls playsInline preload="metadata" src={asset.url} aria-label={video.title}
+            onError={() => setMediaError(true)}
+            onLoadedMetadata={({ currentTarget }) => {
+              const { time, playing } = resume.current;
+              if (time > 0) currentTarget.currentTime = Math.min(time, currentTarget.duration);
+              if (playing) void currentTarget.play().catch(() => {});
+            }}/>
+          <div className="academy-watch-actions">
+            <button type="button" className="button button-small" disabled={busy} aria-pressed={asset.quality === '720p'}
+              onClick={() => void loadVideo(asset.quality === '720p' ? '480p' : '720p')}>HD</button>
+            <span role="status">{busy ? 'در حال تغییر کیفیت…' : asset.quality === '720p' ? '۷۲۰p' : '۴۸۰p · کم‌حجم'}</span>
+          </div>
+        </> : <button className="button" disabled={busy} onClick={() => void loadVideo()}><Play size={18} aria-hidden="true"/> {busy ? 'در حال آماده‌سازی…' : playError || mediaError ? 'تلاش دوباره با کیفیت کم‌حجم' : 'باز کردن پخش‌کننده'}</button>}
+        {(playError || mediaError) && <p className="academy-error" role="alert">بارگذاری کیفیت انتخابی ممکن نشد. دوباره تلاش کنید یا به پشتیبانی واتساپ پیام بدهید.</p>}
       </> : <p>پخش این دوره هنوز فعال نشده است.</p>}
       <div className="academy-watch-actions"><WhatsApp/><a href={segmentationPath} className="academy-text-link">بازگشت به صفحهٔ دوره</a></div>
     </article>
