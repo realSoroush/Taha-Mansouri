@@ -8,18 +8,18 @@
     {
       "source": "/courses/customer-objections/return/",
       "destination": "/courses/customer-objections/return/index.html"
-    }
-  ],
-  "redirects": [
-    {
-      "source": "/courses/",
-      "destination": "/courses/customer-objections/",
-      "permanent": false
     },
     {
-      "source": "/courses/index.html",
-      "destination": "/courses/customer-objections/",
-      "permanent": false
+      "source": "/courses/",
+      "destination": "/courses/index.html"
+    },
+    {
+      "source": "/courses/customer-segmentation/",
+      "destination": "/courses/customer-segmentation/index.html"
+    },
+    {
+      "source": "/courses/customer-segmentation/return/",
+      "destination": "/courses/customer-segmentation/return/index.html"
     }
   ]
 }

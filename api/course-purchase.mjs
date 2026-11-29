@@ -3,7 +3,8 @@ import product from '../src/customer-objections.json' with { type: 'json' };
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const authorityPattern = /^[A-Za-z0-9]{20,80}$/;
-const object = 'course-downloads/customer-objections/guide-v5.pdf';
+const pdfObject = 'course-downloads/customer-objections/guide-v5.pdf';
+const videoObject = 'course-videos/customer-segmentation/course.mp4';
 const apiRoot = 'https://api.zarinpal.com/pg/v4/payment/';
 const hash = token => createHash('sha256').update(token).digest('hex');
 const cookieName = id => '__Host-taha-order-' + id;
@@ -29,6 +30,16 @@ export default async function handler(req, res) {
   const merchant = process.env.ZARINPAL_MERCHANT_ID?.trim();
   const enabled = process.env.COURSE_CHECKOUT_ENABLED === 'true';
   const temporaryDownload = action === 'external-download';
+  const hostedVideo = action === 'external-video';
+  if (hostedVideo) {
+    // Same hosted-link model as the PDF: a return visit is not proof of payment.
+    // Use the same environment variable for the public purchase link and delivery.
+    let link;
+    try { link = new URL(process.env.VITE_SEGMENTATION_PAYMENT_LINK ?? ''); } catch { /* Disabled. */ }
+    if (req.method !== 'GET' || link?.protocol !== 'https:' || link.username || link.password) {
+      return send(404, { error: 'unavailable' });
+    }
+  }
   if (temporaryDownload && (req.method !== 'GET' || process.env.COURSE_EXTERNAL_DOWNLOAD_ENABLED !== 'true')) {
     return send(404, { error: 'unavailable' });
   }
@@ -37,7 +48,7 @@ export default async function handler(req, res) {
     return redirect('/courses/' + product.slug + '/return/?download=unavailable');
   };
   if (temporaryDownload && (!db || !key)) return downloadUnavailable('missing-storage-config');
-  if (!db || !key || (!temporaryDownload && (!merchant || !rawOrigin))) return send(503, { error: 'unavailable' });
+  if (!db || !key || (!temporaryDownload && !hostedVideo && (!merchant || !rawOrigin))) return send(503, { error: 'unavailable' });
   try {
     const tables = db + '/rest/v1/course_orders';
     const common = { apikey: key, ...(key.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + key }), 'Content-Type': 'application/json' };
@@ -49,16 +60,18 @@ export default async function handler(req, res) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ merchant_id: merchant, ...params }),
     });
-    async function signDownload() {
+    async function signAsset() {
+      const object = hostedVideo ? videoObject : pdfObject;
       const path = await request(db + '/storage/v1/object/sign/' + object, {
-        method: 'POST', headers: common, body: JSON.stringify({ expiresIn: 120 }),
+        method: 'POST', headers: common, body: JSON.stringify({ expiresIn: hostedVideo ? 3600 : 120 }),
       });
       if (typeof path.signedURL !== 'string' || !path.signedURL.startsWith('/object/sign/' + object + '?')) throw new Error('SIGNING');
-      return db + '/storage/v1' + path.signedURL + '&download=customer-objections.pdf';
+      return db + '/storage/v1' + path.signedURL + (hostedVideo ? '' : '&download=customer-objections.pdf');
     }
 
     // Explicitly public in temporary hosted-link mode; never accepts a path from the browser.
-    if (temporaryDownload) return redirect(await signDownload());
+    if (temporaryDownload) return redirect(await signAsset());
+    if (hostedVideo) return send(200, { url: await signAsset() });
 
     const origin = new URL(rawOrigin);
     if (origin.protocol !== 'https:' || origin.username || origin.password) throw new Error('CONFIG');
@@ -67,7 +80,7 @@ export default async function handler(req, res) {
       if (req.headers.origin !== origin.origin) return send(403, { error: 'origin' });
       if (!enabled) return send(503, { error: 'unavailable' });
       // Do not start a paid order if the private deliverable is missing.
-      await signDownload();
+      await signAsset();
       const orderId = randomUUID();
       const token = randomBytes(32).toString('hex');
       const amount = product.priceToman * 10;
@@ -117,10 +130,14 @@ export default async function handler(req, res) {
     if (action === 'callback') return redirect(resultUrl(id, order.paid_at ? 'paid' : 'pending'));
     if (action === 'download') {
       if (!order.paid_at) return send(409, { error: 'unpaid' });
-      return redirect(await signDownload());
+      return redirect(await signAsset());
     }
     return send(200, { paid: Boolean(order.paid_at) });
   } catch (error) {
+    if (hostedVideo) {
+      console.warn('[course-video]', { reason: 'storage-signing', status: error.status });
+      return send(503, { error: 'unavailable' });
+    }
     if (temporaryDownload) return downloadUnavailable(error.message === 'SIGNING' ? 'invalid-signing-response' : 'storage-request', error.status);
     if (req.method === 'GET' && action === 'callback' && uuid.test(id)) return redirect(resultUrl(id, 'pending'));
     return send(503, { error: 'unavailable' });
