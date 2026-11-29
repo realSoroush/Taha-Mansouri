@@ -1,4 +1,4 @@
-import { coursePath } from './course-paths';
+import { coursePath, coursesPath } from './course-paths';
 
 // تمام متن‌ها و مسیر عکس‌های صفحه را از این فایل ویرایش کنید.
 // عکس‌ها را داخل public/images بگذارید؛ نمونه: /images/taha.webp
@@ -6,10 +6,10 @@ import { coursePath } from './course-paths';
 export const content = {
   brand: { name: 'طاها منصوری', role: 'مدرس و مشاور کسب‌وکار', english: 'TAHA MANSOURI' },
   navigation: [
-    { label: 'درباره طاها', href: '#about' }, { label: 'راهنمای فروش', href: coursePath },
+    { label: 'درباره طاها', href: '#about' }, { label: 'آموزش‌ها', href: coursesPath },
     { label: 'مشاوره', href: '#services' }, { label: 'تماس', href: '#contact' },
   ],
-  headerCta: { label: 'مشاهدهٔ راهنمای فروش', href: coursePath },
+  headerCta: { label: 'مشاهدهٔ آموزش‌ها', href: coursesPath },
   contact: {
     phone: '+989120215359', display: '۰۹۱۲ ۰۲۱ ۵۳۵۹',
     whatsapp: 'https://wa.me/989120215359', telegram: 'https://t.me/+989120215359',
@@ -22,7 +22,7 @@ export const content = {
     eyebrow: 'طاها منصوری | آموزش و مشاوره کسب‌وکار',
     lines: ['یاد بگیر،', 'بهتر تصمیم بگیر،', 'هدفمند رشد کن.'],
     description: 'آموزش و مشاوره با طاها منصوری، برای شناخت بهتر کسب‌وکار و تصمیم‌های روشن‌تر؛ از یادگیری تا بررسی اختصاصی چالش‌های مسیر رشد.',
-    primaryCta: 'مشاهدهٔ راهنمای فروش', primaryHref: coursePath,
+    primaryCta: 'مشاهدهٔ آموزش‌ها', primaryHref: coursesPath,
     secondaryCta: 'آشنایی با طاها', secondaryHref: '#about',
     note: 'آموزش، مشاوره و همراهی در مسیر رشد کسب‌وکار',
     photo: '', photoAlt: 'طاها منصوری، مشاور رشد کسب‌وکار',
@@ -99,13 +99,13 @@ export const content = {
     contactCta: 'گفت‌وگو در واتساپ', back: 'بازگشت به صفحه اصلی',
   },
   leadForm: {
-    eyebrow: 'اطلاع‌رسانی اولین دوره', title: 'اولین نفر', accent: 'باخبر شوید!', navLabel: 'خبر انتشار اولین دوره',
-    description: 'نام و شمارهٔ موبایلتان را ثبت کنید تا با انتشار اولین دورهٔ طاها منصوری، شما را باخبر کنیم.',
+    eyebrow: 'اطلاع‌رسانی آموزش‌های بعدی', title: 'اولین نفر', accent: 'باخبر شوید!', navLabel: 'خبر انتشار آموزش‌های بعدی',
+    description: 'نام و شمارهٔ موبایلتان را ثبت کنید تا با انتشار آموزش‌های بعدی طاها منصوری، شما را باخبر کنیم.',
     nameLabel: 'نام و نام خانوادگی', namePlaceholder: 'نام شما', phoneLabel: 'شماره موبایل',
-    privacy: 'با ثبت شماره، با دریافت پیامک یا تماس برای اطلاع‌رسانی انتشار اولین دوره موافقت می‌کنید.',
+    privacy: 'با ثبت شماره، با دریافت پیامک یا تماس برای اطلاع‌رسانی انتشار آموزش‌های بعدی موافقت می‌کنید.',
     submit: 'من را باخبر کنید', pending: 'در حال ثبت…',
     nameError: 'نام خود را بین ۲ تا ۱۰۰ کاراکتر وارد کنید.', phoneError: 'شماره موبایل معتبر ایران وارد کنید؛ مثل ۰۹۱۲۳۴۵۶۷۸۹.',
-    successTitle: 'به فهرست اطلاع‌رسانی پیوستید.', successText: 'با انتشار اولین دوره، از طریق همین شماره شما را باخبر می‌کنیم.',
+    successTitle: 'به فهرست اطلاع‌رسانی پیوستید.', successText: 'با انتشار آموزش‌های بعدی، از طریق همین شماره شما را باخبر می‌کنیم.',
     error: 'ثبت شماره تأیید نشد. دوباره تلاش کنید؛ اطلاعات واردشده حفظ شده است.',
     unavailable: 'ثبت آنلاین فعلاً فعال نیست. خبر انتشار دوره را در اینستاگرام طاها دنبال کنید.',
   },

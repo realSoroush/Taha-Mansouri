@@ -1,13 +1,12 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import product from '../src/customer-objections.json' with { type: 'json' };
+import pdf from '../src/customer-objections.json' with { type: 'json' };
+import video from '../src/customer-segmentation.json' with { type: 'json' };
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const authorityPattern = /^[A-Za-z0-9]{20,80}$/;
-const object = 'course-downloads/customer-objections/guide-v5.pdf';
 const apiRoot = 'https://api.zarinpal.com/pg/v4/payment/';
 const hash = token => createHash('sha256').update(token).digest('hex');
 const cookieName = id => '__Host-taha-order-' + id;
-const resultUrl = (id, result) => '/courses/' + product.slug + '/?order=' + id + '&result=' + result;
 
 async function request(url, init) {
   const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(8000) });
@@ -22,14 +21,21 @@ export default async function handler(req, res) {
   const redirect = url => { res.setHeader('Location', url); res.status(303).end(); };
   const route = new URL(req.url, 'https://internal.invalid').searchParams;
   const action = route.get('action');
+  const slug = route.get('product') ?? pdf.slug;
+  if (slug !== pdf.slug && slug !== video.slug) return send(404, { error: 'product' });
+  const isVideo = slug === video.slug;
+  const product = isVideo ? video : pdf;
+  const object = isVideo ? 'course-videos/customer-segmentation/course.mp4' : 'course-downloads/customer-objections/guide-v5.pdf';
+  const resultUrl = (id, result) => '/courses/' + slug + (isVideo ? '/return/' : '/') + '?order=' + id + '&result=' + result;
+
   const id = route.get('order') ?? '';
   const rawOrigin = process.env.COURSE_SITE_URL?.trim();
   const db = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  const merchant = process.env.ZARINPAL_MERCHANT_ID?.trim();
-  const enabled = process.env.COURSE_CHECKOUT_ENABLED === 'true';
+  const merchant = (isVideo ? process.env.ZARINPAL_SEGMENTATION_MERCHANT_ID : process.env.ZARINPAL_MERCHANT_ID)?.trim();
+  const enabled = (isVideo ? process.env.SEGMENTATION_CHECKOUT_ENABLED : process.env.COURSE_CHECKOUT_ENABLED) === 'true';
   const temporaryDownload = action === 'external-download';
-  if (temporaryDownload && (req.method !== 'GET' || process.env.COURSE_EXTERNAL_DOWNLOAD_ENABLED !== 'true')) {
+  if (temporaryDownload && (isVideo || req.method !== 'GET' || process.env.COURSE_EXTERNAL_DOWNLOAD_ENABLED !== 'true')) {
     return send(404, { error: 'unavailable' });
   }
   const downloadUnavailable = (reason, status) => {
@@ -49,16 +55,16 @@ export default async function handler(req, res) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ merchant_id: merchant, ...params }),
     });
-    async function signDownload() {
+    async function signAsset() {
       const path = await request(db + '/storage/v1/object/sign/' + object, {
-        method: 'POST', headers: common, body: JSON.stringify({ expiresIn: 120 }),
+        method: 'POST', headers: common, body: JSON.stringify({ expiresIn: isVideo ? 3600 : 120 }),
       });
       if (typeof path.signedURL !== 'string' || !path.signedURL.startsWith('/object/sign/' + object + '?')) throw new Error('SIGNING');
-      return db + '/storage/v1' + path.signedURL + '&download=customer-objections.pdf';
+      return db + '/storage/v1' + path.signedURL + (isVideo ? '' : '&download=customer-objections.pdf');
     }
 
     // Explicitly public in temporary hosted-link mode; never accepts a path from the browser.
-    if (temporaryDownload) return redirect(await signDownload());
+    if (temporaryDownload) return redirect(await signAsset());
 
     const origin = new URL(rawOrigin);
     if (origin.protocol !== 'https:' || origin.username || origin.password) throw new Error('CONFIG');
@@ -67,7 +73,7 @@ export default async function handler(req, res) {
       if (req.headers.origin !== origin.origin) return send(403, { error: 'origin' });
       if (!enabled) return send(503, { error: 'unavailable' });
       // Do not start a paid order if the private deliverable is missing.
-      await signDownload();
+      await signAsset();
       const orderId = randomUUID();
       const token = randomBytes(32).toString('hex');
       const amount = product.priceToman * 10;
@@ -76,6 +82,7 @@ export default async function handler(req, res) {
       });
       const callback = new URL('/api/course-purchase', origin);
       callback.searchParams.set('action', 'callback');
+      if (isVideo) callback.searchParams.set('product', slug);
       callback.searchParams.set('order', orderId);
       const { data } = await gateway('request', { amount, callback_url: callback.href, description: product.title });
       if (data?.code !== 100 || typeof data.authority !== 'string' || !authorityPattern.test(data.authority)) throw new Error('REQUEST');
@@ -86,7 +93,7 @@ export default async function handler(req, res) {
     }
 
     if (!uuid.test(id)) return send(404, { error: 'order' });
-    if (!((req.method === 'GET' && ['callback', 'status', 'download'].includes(action)) ||
+    if (!((req.method === 'GET' && ['callback', 'status', isVideo ? 'play' : 'download'].includes(action)) ||
       (req.method === 'POST' && action === 'recover'))) return send(405, { error: 'method' });
     if (action === 'recover' && req.headers.origin !== origin.origin) return send(403, { error: 'origin' });
     const orderUrl = tables + '?id=eq.' + id + '&product_slug=eq.' + product.slug;
@@ -115,9 +122,13 @@ export default async function handler(req, res) {
     }
 
     if (action === 'callback') return redirect(resultUrl(id, order.paid_at ? 'paid' : 'pending'));
+    if (action === 'play') {
+      if (!order.paid_at) return send(409, { error: 'unpaid' });
+      return send(200, { url: await signAsset() });
+    }
     if (action === 'download') {
       if (!order.paid_at) return send(409, { error: 'unpaid' });
-      return redirect(await signDownload());
+      return redirect(await signAsset());
     }
     return send(200, { paid: Boolean(order.paid_at) });
   } catch (error) {

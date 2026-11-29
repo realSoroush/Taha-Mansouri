@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ArrowUpLeft, Download, Check, Sparkles, ChevronDown, FileText, Layers3, MessageSquareQuote } from 'lucide-react';
 import course from './customer-objections.json';
-import { coursePath } from './course-paths';
+import { coursePath, coursesPath } from './course-paths';
 import { content } from './content';
 
 export const coursePrice = new Intl.NumberFormat('fa-IR').format(course.priceToman) + ' تومان';
@@ -89,7 +89,7 @@ export function CourseProduct() {
     <div className="product-shell">
       <div className="product-masthead">
         <span><BookOpen size={19} aria-hidden="true"/> مجموعهٔ آموزش فروش</span>
-        <a href="/" aria-label="بازگشت به صفحهٔ اصلی">صفحهٔ اصلی <ArrowUpLeft size={15} aria-hidden="true"/></a>
+        <a href={coursesPath}>همهٔ آموزش‌ها <ArrowUpLeft size={15} aria-hidden="true"/></a>
       </div>
       <div className="product-layout">
         <section className="product-intro">

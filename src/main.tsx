@@ -8,7 +8,9 @@ import './additions.css';
 import { HeroVideo } from './HeroVideo';
 import { LeadForm } from './LeadForm';
 import { CourseProduct, CourseReturn, courseReturnPath } from './CourseProduct';
-import { coursePath } from './course-paths';
+import { coursePath, coursesPath, segmentationPath, segmentationReturnPath } from './course-paths';
+import { CourseCatalog, VideoCourseProduct, VideoCoursePromo, VideoCourseReturn } from './VideoCourse';
+import './academy.css';
 import './course-product.css';
 import './course-pages.css';
 import './theme.css';
@@ -18,9 +20,13 @@ import course from './customer-objections.json';
 const icons = { compass: Compass, growth: TrendingUp, team: Users, brand: Fingerprint, finance: ChartNoAxesCombined };
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const isProduct = [coursePath, coursePath.slice(0, -1), coursePath + 'index.html'].includes(location.pathname);
-  const isCourseReturn = [courseReturnPath, courseReturnPath.slice(0, -1), courseReturnPath + 'index.html'].includes(location.pathname);
-  const isCourses = isCourseReturn || isProduct;
+  const matches = (path: string) => [path, path.slice(0, -1), path + 'index.html'].includes(location.pathname);
+  const isProduct = matches(coursePath);
+  const isCourseReturn = matches(courseReturnPath);
+  const isVideo = matches(segmentationPath);
+  const isVideoReturn = matches(segmentationReturnPath);
+  const isCatalog = matches(coursesPath);
+  const isCourses = isCourseReturn || isProduct || isVideo || isVideoReturn || isCatalog;
   const navHref = (href: string) => isCourses && href.startsWith('#') ? '/' + href : href;
   const phoneLink = `tel:${c.contact.phone}`;
   return <>
@@ -31,7 +37,7 @@ function App() {
       <a className="button button-small header-cta" href={c.headerCta.href}>{c.headerCta.label}<ArrowUpLeft size={18}/></a>
       <button className="menu-toggle" aria-label={menuOpen ? 'بستن منو' : 'بازکردن منو'} aria-expanded={menuOpen} aria-controls="mobile-menu" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button>
     </div>{menuOpen && <nav id="mobile-menu" className="mobile-nav" aria-label="منوی موبایل" onKeyDown={e => { if (e.key === 'Escape') setMenuOpen(false); }}>{c.navigation.map(n => <a key={n.href} href={navHref(n.href)} onClick={() => setMenuOpen(false)}>{n.label}</a>)}<a href={navHref("#course-waitlist")} onClick={() => setMenuOpen(false)}>{c.leadForm.navLabel}</a></nav>}</header>
-    {isCourseReturn ? <CourseReturn/> : isProduct ? <CourseProduct/> : <main id="main">
+    {isCourseReturn ? <CourseReturn/> : isProduct ? <CourseProduct/> : isVideo ? <VideoCourseProduct/> : isVideoReturn ? <VideoCourseReturn/> : isCatalog ? <CourseCatalog/> : <main id="main">
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy"><p className="eyebrow"><span/>{c.hero.eyebrow}</p><h1 id="hero-title">{c.hero.lines.map((line, i) => <span key={i} className={i === 1 ? 'accent' : ''}>{line}</span>)}</h1><p className="hero-description">{c.hero.description}</p><div className="hero-actions"><a href={c.hero.primaryHref} className="button">{c.hero.primaryCta}<ArrowUpLeft size={20}/></a><a href={c.hero.secondaryHref} className="text-link">{c.hero.secondaryCta}<ArrowDown size={18}/></a></div><p className="hero-note"><span className="note-line"/>{c.hero.note}</p></div>
         <div className="hero-visual has-video"><div className="portrait-frame"><HeroVideo/><span className="frame-corner"/><div className="portrait-caption"><span><strong>{c.brand.name}</strong><small lang="en" dir="ltr">{c.brand.english}</small></span><ArrowUpLeft size={32}/></div></div><div className="visual-note"><span className="mini-symbol" aria-hidden="true"><MoveUpRight size={25}/></span><span>{c.hero.signature}</span></div><span className="vertical-label" lang="en">A CLEARER WAY FORWARD</span></div>
@@ -58,6 +64,7 @@ function App() {
           </a>
         </div>
       </section>
+      <VideoCoursePromo/>
       <section className="audience section surface-light"><div className="container audience-layout"><div><p className="eyebrow">{c.audience.eyebrow}</p><h2>{c.audience.title}</h2><p className="section-intro">{c.audience.description}</p></div><div className="industry-list">{c.audience.items.map((item, i) => <div key={item}><span className="industry-number">۰{['۱','۲','۳','۴','۵','۶'][i] || i+1}</span><span>{item}</span><Plus size={16} aria-hidden="true"/></div>)}</div></div></section>
       <section id="services" className="section surface-navy"><div className="container"><div className="section-heading"><div><p className="eyebrow">{c.services.eyebrow}</p><h2>{c.services.title}<br/><span className="muted-title">{c.services.accent}</span></h2></div><p className="section-intro">{c.services.description}</p></div><div className="services-grid">{c.services.items.map((s, i) => { const Icon = icons[s.icon as keyof typeof icons] || Compass; return <article className={`service-card service-${i}`} key={s.title}><div className="service-top"><Icon size={28} strokeWidth={1.5}/><span dir="ltr">0{i+1}</span></div><h3>{s.title}</h3><p>{s.text}</p></article>; })}<div className="service-invite"><span className="invite-symbol" aria-hidden="true"><ArrowUpLeft size={48} strokeWidth={1}/></span><p>{c.services.footer}</p><a href="#contact" className="text-link">{c.contact.cta}<ArrowLeft size={18}/></a></div></div></div></section>
       <section id="process" className="process section surface-light"><div className="container"><div className="section-heading"><div><p className="eyebrow">{c.process.eyebrow}</p><h2>{c.process.title}</h2></div><span className="pill">{c.process.badge}</span></div><p className="process-description">{c.process.description}</p><div className="process-grid">{c.process.items.map((item,i) => <article key={item.title}><div className="step-number">{['۰۱','۰۲','۰۳'][i]}</div><h3>{item.title}</h3><p>{item.text}</p></article>)}</div></div></section>
