@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, ArrowUpLeft, Download, Check, Sparkles, ChevronDown, FileText, Layers3, MessageSquareQuote } from 'lucide-react';
+import { BookOpen, ArrowUpLeft, Download, Sparkles, FileText, Layers3, MessageSquareQuote } from 'lucide-react';
 import course from './customer-objections.json';
-import { coursePath, coursesPath } from './course-paths';
+import { coursePath } from './course-paths';
 import { content } from './content';
+import { ProductFAQ, ProductOverview, ProductPageLayout, ProductSample } from './ProductPageLayout';
 
 export const coursePrice = new Intl.NumberFormat('fa-IR').format(course.priceToman) + ' تومان';
 const api = '/api/course-purchase';
@@ -31,19 +32,12 @@ function savedOrder() {
   try { return localStorage.getItem(orderKey); } catch { return null; }
 }
 
-const sections = [
-  ['overview', 'معرفی'],
-  ['topics', 'سرفصل‌ها'],
-  ['sample', 'نمونهٔ پاسخ'],
-  ['faq', 'سؤالات متداول'],
-];
 const takeaways = [
   'بفهمی «گرونه» یعنی محدودیت بودجه یا مقایسه با رقیب.',
   'وقتی مشتری می‌گه «بذار فکر کنم»، دلیل تردیدش رو پیدا کنی.',
   'با سؤال مناسب، نیاز مشتری رو روشن کنی و اعتمادش رو جلب کنی.',
   'در دایرکت و پیام، گفت‌وگو رو بعد از اولین مخالفت ادامه بدی.',
 ];
-const authorPhoto = '/images/taha-course-author.webp';
 
 export function CourseProduct() {
   const order = new URLSearchParams(location.search).get('order');
@@ -85,99 +79,51 @@ export function CourseProduct() {
 
   const purchaseAvailable = !validOrder && (checkoutEnabled || Boolean(paymentLink));
 
-  return <main id="main" className="course-product" aria-labelledby="product-title">
-    <div className="product-shell">
-      <div className="product-masthead">
-        <span><BookOpen size={19} aria-hidden="true"/> مجموعهٔ آموزش فروش</span>
-        <a href={coursesPath}>همهٔ آموزش‌ها <ArrowUpLeft size={15} aria-hidden="true"/></a>
-      </div>
-      <div className="product-layout">
-        <section className="product-intro">
-          <p className="product-kicker">راهنمای عملی فروش <span aria-hidden="true"/> {course.author}</p>
-          <h1 id="product-title">{course.title}</h1>
-          <p className="product-hook">{course.headline}</p>
-          <p className="product-summary">{course.summary}</p>
-          <ul className="product-badges" aria-label="مشخصات راهنما">
-            <li><FileText size={16} aria-hidden="true"/> فایل PDF</li>
-            <li>{pageCount} صفحه</li>
-            <li>{new Intl.NumberFormat('fa-IR').format(course.objectionCount)} اعتراض رایج</li>
-          </ul>
-        </section>
+  const questions = course.faq.map(([question, answer], index) => [
+    question,
+    index === 1 && !checkoutEnabled && paymentLink
+      ? (externalDownloadEnabled ? 'پس از بازگشت از زرین‌پال، روی «دانلود فایل PDF» بزنید و فایل را ذخیره کنید.' : 'کد پیگیری زرین‌پال را نگه دارید. برای دریافت فایل پس از بررسی پرداخت، از بخش تماس پیگیری کنید.')
+      : answer,
+  ] as const);
+  const number = new Intl.NumberFormat('fa-IR').format(course.objectionCount);
 
-        <aside className="product-sidebar" aria-label="خرید و مشخصات راهنما">
-          <section id="purchase" className="product-buy" aria-labelledby="purchase-title">
-            <div className="product-cover">
-              <img src={authorPhoto} alt="" width="640" height="640"/>
-              <div className="product-cover-copy">
-                <span className="product-cover-format"><BookOpen size={15} aria-hidden="true"/> راهنمای فروش</span>
-                <span className="product-cover-number">{new Intl.NumberFormat('fa-IR').format(course.objectionCount)}</span>
-                <span className="product-cover-caption">اعتراض رایج مشتری</span>
-              </div>
-            </div>
-            <div className="product-price">
-              <h2 id="purchase-title">نسخهٔ دیجیتال</h2>
-              <strong>{coursePrice}</strong>
-            </div>
-            {validOrder ? <>
-              <p role="status">{({ idle: 'در حال بررسی سفارش…', paid: 'پرداخت تأیید شد.', pending: 'پرداخت هنوز تأیید نشده است.', error: 'بررسی موقتاً در دسترس نیست. دوباره تلاش کنید.', notfound: 'سفارش در این مرورگر در دسترس نیست. از مرورگری که با آن خرید کردید استفاده کنید.' } as Record<string,string>)[state]}</p>
-              {state === 'paid' ? <a className="button" href={api + '?action=download&order=' + validOrder}><Download size={17}/> دانلود PDF</a>
-                : state !== 'notfound' && state !== 'idle' && <button className="button" disabled={busy} onClick={recover}>بررسی دوبارهٔ پرداخت</button>}
-              <p>شماره سفارش: <bdi className="order-number">{validOrder}</bdi></p>
-              {state === 'pending' && <a className="text-link" href={coursePath}>بازگشت به صفحهٔ خرید</a>}
-            </> : <>
-              {checkoutEnabled ? <button className="button" disabled={busy} onClick={start}>{busy ? 'در حال اتصال به درگاه…' : 'خرید راهنمای PDF'}<ArrowUpLeft size={18} aria-hidden="true"/></button> : paymentLink ? <>
-                <a className="button" href={paymentLink}>خرید راهنمای PDF <ArrowUpLeft size={18} aria-hidden="true"/></a>
-                <p className="product-payment-note">پرداخت با زرین‌پال{externalDownloadEnabled ? ' · دانلود پس از پرداخت' : ' · کد پیگیری را برای دریافت فایل نگه دارید'}</p>
-              </> : <p>فروش آنلاین هنوز فعال نشده است.</p>}
-              {state === 'start-error' && <p role="alert">اتصال به درگاه ممکن نشد. دوباره تلاش کنید.</p>}
-              {previousOrder && orderPattern.test(previousOrder) && <a className="text-link" href={coursePath + '?order=' + previousOrder}>پیگیری آخرین خرید</a>}
-            </>}
-          </section>
-          <section className="product-author-card">
-            <img src={authorPhoto} alt="" width="48" height="48"/>
-            <div><h2>{course.author}</h2><p>نویسندهٔ راهنما و مدرس کسب‌وکار</p></div>
-          </section>
-          <section className="product-facts">
-            <h2>در این راهنما</h2>
-            <ul>
-              <li><MessageSquareQuote size={18} aria-hidden="true"/> نمونهٔ پاسخ برای اعتراض‌های مشتری</li>
-              <li><Layers3 size={18} aria-hidden="true"/> {new Intl.NumberFormat('fa-IR').format(course.topics.length)} موضوع از قیمت تا فروش آنلاین</li>
-              <li><FileText size={18} aria-hidden="true"/> فایل قابل مطالعه روی موبایل و کامپیوتر</li>
-            </ul>
-          </section>
-        </aside>
-
-        <div className="product-content">
-          <nav className="product-jumps" aria-label="بخش‌های صفحهٔ محصول">
-            {sections.map(([id, label]) => <a key={id} href={'#' + id}>{label}</a>)}
-          </nav>
-          <section id="overview" className="product-section">
-            <h2>این راهنما کجا به کارت می‌آد؟</h2>
-            <p>اگر حضوری، تلفنی یا در دایرکت می‌فروشی، می‌تونی قبل از مکالمهٔ بعدی سراغ همان اعتراضی بری که بیشتر می‌شنوی و تمرین کنی چطور جوابش رو بدی.</p>
-            <ul className="product-takeaways">{takeaways.map(item => <li key={item}><Check size={16} aria-hidden="true"/>{item}</li>)}</ul>
-          </section>
-          <section id="topics" className="product-section">
-            <h2>سرفصل‌های راهنما</h2>
-            <ol className="product-topics">{course.topics.map((topic, i) => <li key={topic}><span aria-hidden="true">{new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format(i + 1)}</span>{topic}</li>)}</ol>
-          </section>
-          <section id="sample" className="product-section product-sample">
-            <p className="product-kicker"><MessageSquareQuote size={18} aria-hidden="true"/> نمونه‌ای از صفحهٔ {new Intl.NumberFormat('fa-IR').format(course.sample.page)}</p>
-            <h2>{course.sample.question}</h2>
-            <blockquote>{course.sample.answer}</blockquote>
-            <p>{course.sample.explanation}</p>
-          </section>
-          <section id="faq" className="product-section">
-            <h2>سؤالات متداول</h2>
-            <div className="product-faq">{course.faq.map(([question, answer], index) => <details key={question}>
-              <summary>{question}<ChevronDown size={18} aria-hidden="true"/></summary>
-              <p>{index === 1 && !checkoutEnabled && paymentLink ? (externalDownloadEnabled ? 'پس از بازگشت از زرین‌پال، روی «دانلود فایل PDF» بزنید و فایل را ذخیره کنید.' : 'کد پیگیری زرین‌پال را نگه دارید. برای دریافت فایل پس از بررسی پرداخت، از بخش تماس پیگیری کنید.') : answer}</p>
-            </details>)}</div>
-          </section>
-          {purchaseAvailable && <div className="product-next"><p>برای مکالمهٔ بعدی فروش آماده‌ای؟</p><a className="button" href="#purchase">رفتن به بخش خرید <ArrowUpLeft size={17} aria-hidden="true"/></a></div>}
-        </div>
-      </div>
-    </div>
-  </main>;
+  return <ProductPageLayout
+    title={course.title} author={course.author} kicker="راهنمای عملی فروش" hook={course.headline} summary={course.summary}
+    badges={<><li><FileText size={16} aria-hidden="true"/> فایل PDF</li><li>{pageCount} صفحه</li><li>{number} اعتراض رایج</li></>}
+    cover={{ icon: BookOpen, format: 'راهنمای فروش', number, caption: 'اعتراض رایج مشتری' }}
+    purchaseTitle="نسخهٔ دیجیتال" price={coursePrice}
+    purchase={<>
+      {validOrder ? <>
+        <p role="status">{({ idle: 'در حال بررسی سفارش…', paid: 'پرداخت تأیید شد.', pending: 'پرداخت هنوز تأیید نشده است.', error: 'بررسی موقتاً در دسترس نیست. دوباره تلاش کنید.', notfound: 'سفارش در این مرورگر در دسترس نیست. از مرورگری که با آن خرید کردید استفاده کنید.' } as Record<string,string>)[state]}</p>
+        {state === 'paid' ? <a className="button" href={api + '?action=download&order=' + validOrder}><Download size={17}/> دانلود PDF</a>
+          : state !== 'notfound' && state !== 'idle' && <button className="button" disabled={busy} onClick={recover}>بررسی دوبارهٔ پرداخت</button>}
+        <p>شماره سفارش: <bdi className="order-number">{validOrder}</bdi></p>
+        {state === 'pending' && <a className="text-link" href={coursePath}>بازگشت به صفحهٔ خرید</a>}
+      </> : <>
+        {checkoutEnabled ? <button className="button" disabled={busy} onClick={start}>{busy ? 'در حال اتصال به درگاه…' : 'خرید راهنمای PDF'}<ArrowUpLeft size={18} aria-hidden="true"/></button> : paymentLink ? <>
+          <a className="button" href={paymentLink}>خرید راهنمای PDF <ArrowUpLeft size={18} aria-hidden="true"/></a>
+          <p className="product-payment-note">پرداخت با زرین‌پال{externalDownloadEnabled ? ' · دانلود پس از پرداخت' : ' · کد پیگیری را برای دریافت فایل نگه دارید'}</p>
+        </> : <p>فروش آنلاین هنوز فعال نشده است.</p>}
+        {state === 'start-error' && <p role="alert">اتصال به درگاه ممکن نشد. دوباره تلاش کنید.</p>}
+        {previousOrder && orderPattern.test(previousOrder) && <a className="text-link" href={coursePath + '?order=' + previousOrder}>پیگیری آخرین خرید</a>}
+      </>}
+    </>}
+    authorRole="نویسندهٔ راهنما و مدرس کسب‌وکار" factsTitle="در این راهنما"
+    facts={<>
+      <li><MessageSquareQuote size={18} aria-hidden="true"/> نمونهٔ پاسخ برای اعتراض‌های مشتری</li>
+      <li><Layers3 size={18} aria-hidden="true"/> {new Intl.NumberFormat('fa-IR').format(course.topics.length)} موضوع از قیمت تا فروش آنلاین</li>
+      <li><FileText size={18} aria-hidden="true"/> فایل قابل مطالعه روی موبایل و کامپیوتر</li>
+    </>}
+    sampleLabel="نمونهٔ پاسخ" next={purchaseAvailable ? 'برای مکالمهٔ بعدی فروش آماده‌ای؟' : undefined}
+  >
+    <ProductOverview title="این راهنما کجا به کارت می‌آد؟" description="اگر حضوری، تلفنی یا در دایرکت می‌فروشی، می‌تونی قبل از مکالمهٔ بعدی سراغ همان اعتراضی بری که بیشتر می‌شنوی و تمرین کنی چطور جوابش رو بدی." takeaways={takeaways}/>
+    <section id="topics" className="product-section">
+      <h2>سرفصل‌های راهنما</h2>
+      <ol className="product-topics">{course.topics.map((topic, i) => <li key={topic}><span aria-hidden="true">{new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format(i + 1)}</span>{topic}</li>)}</ol>
+    </section>
+    <ProductSample kicker={'نمونه‌ای از صفحهٔ ' + new Intl.NumberFormat('fa-IR').format(course.sample.page)} title={course.sample.question} example={course.sample.answer} explanation={course.sample.explanation}/>
+    <ProductFAQ questions={questions}/>
+  </ProductPageLayout>;
 }
 
 

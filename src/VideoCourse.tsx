@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { BookOpen, Check, Clock, Film, Layers3, MessageCircle, Play, Users } from 'lucide-react';
+import { ArrowUpLeft, BookOpen, Clock, Film, Layers3, MessageCircle, Play, Users } from 'lucide-react';
 import video from './customer-segmentation.json';
 import pdf from './customer-objections.json';
 import { content } from './content';
+import { ProductFAQ, ProductOverview, ProductPageLayout, ProductSample } from './ProductPageLayout';
 import { coursePath, coursesPath, segmentationPath } from './course-paths';
 
 const fa = new Intl.NumberFormat('fa-IR');
@@ -67,43 +68,38 @@ export function CourseCatalog() {
 }
 
 export function VideoCourseProduct() {
-  return <main id="main" className="academy">
-    <div className="container academy-detail">
-      <nav className="academy-breadcrumb" aria-label="مسیر صفحه"><a href={coursesPath}>همهٔ آموزش‌ها</a> <span aria-hidden="true">/</span> <span>{video.title}</span></nav>
-      <div className="academy-detail-grid">
-        <div className="academy-intro academy-panel">
-          <p className="academy-label"><Film size={18} aria-hidden="true"/> آموزش ویدیویی · {content.brand.name}</p>
-          <h1>{video.title}</h1>
-          <p className="academy-subtitle">{video.subtitle}</p>
-          <p>{video.summary}</p>
-        </div>
-        <aside id="video-purchase" className="academy-buy academy-panel" aria-label="خرید دوره">
-          <VideoCover/>
-          <p className="academy-duration"><Clock size={17} aria-hidden="true"/> {fa.format(video.durationMinutes)} دقیقه آموزش <span>·</span> پشتیبانی واتساپ</p>
-          <p className="academy-price">{money(video.priceToman)}</p>
-          {hostedLink ? <><a className="button" href={hostedLink}>خرید و تماشای دوره</a><p className="academy-note">بعد از پرداخت و بازگشت به سایت، می‌توانید ویدیو را تماشا کنید.</p></>
-            : <p className="academy-note">ثبت‌نام این دوره به‌زودی باز می‌شود.</p>}
-          <a className="academy-text-link" href={content.contact.whatsapp} target="_blank" rel="noopener noreferrer">سؤال دارید؟ پشتیبانی واتساپ</a>
-        </aside>
-        <div className="academy-details">
-          <section className="academy-panel">
-            <h2>پنج گروه مشتری در مدل این دوره</h2>
-            <p>درصدهای زیر بخشی از چارچوب آموزشی دوره‌اند؛ سهم واقعی هر گروه در کسب‌وکار شما می‌تواند متفاوت باشد.</p>
-            <ul className="academy-groups">{video.groups.map(group => <li key={group.name}><div><span>{group.name}</span><strong>{fa.format(group.share)}٪</strong></div><i aria-hidden="true" style={{ width: group.share + '%' }}/></li>)}</ul>
-          </section>
-          <section className="academy-panel">
-            <h2>چه چیزهایی یاد می‌گیری؟</h2>
-            <ul className="academy-outcomes">{video.outcomes.map(item => <li key={item}><Check size={18} aria-hidden="true"/>{item}</li>)}</ul>
-          </section>
-          <section className="academy-panel">
-            <h2>این دوره به درد چه کسی می‌خورد؟</h2>
-            <p>صاحبان فروشگاه‌ها، سالن‌های زیبایی، کلینیک‌ها و کسب‌وکارهای خدماتی یا آنلاین؛ به‌خصوص اگر می‌خواهی بدانی برای جذب و حفظ کدام گروه مشتری برنامه بریزی و بودجه‌ات را کجا خرج کنی.</p>
-          </section>
-          {hostedLink && <a className="button academy-back-to-buy" href="#video-purchase">رفتن به بخش خرید</a>}
-        </div>
-      </div>
-    </div>
-  </main>;
+  const duration = fa.format(video.durationMinutes);
+  const groupCount = fa.format(video.groups.length);
+  return <ProductPageLayout
+    title={video.title} author={content.brand.name} kicker="آموزش ویدیویی فروش" hook={video.subtitle} summary={video.summary}
+    badges={<><li><Film size={16} aria-hidden="true"/> ویدیو</li><li>{duration} دقیقه</li><li>{groupCount} گروه مشتری</li></>}
+    cover={{ icon: Film, format: 'آموزش ویدیویی', number: groupCount, caption: 'گروه مشتری' }}
+    price={money(video.priceToman)} purchaseTitle="نسخهٔ ویدیویی"
+    purchase={<>
+      {hostedLink ? <>
+        <a className="button" href={hostedLink}>خرید و تماشای دوره <ArrowUpLeft size={18} aria-hidden="true"/></a>
+        <p className="product-payment-note">پرداخت آنلاین · تماشای ویدیو پس از بازگشت به سایت</p>
+      </> : <p>فروش آنلاین هنوز فعال نشده است.</p>}
+    </>}
+    authorRole="مدرس دوره و مشاور کسب‌وکار" factsTitle="در این دوره"
+    facts={<>
+      <li><Clock size={18} aria-hidden="true"/> {duration} دقیقه آموزش ویدیویی</li>
+      <li><Layers3 size={18} aria-hidden="true"/> مدل {groupCount} گروه مشتری و انتخاب بازار هدف</li>
+      <li><MessageCircle size={18} aria-hidden="true"/><a href={content.contact.whatsapp} target="_blank" rel="noopener noreferrer">پاسخ‌گویی به سؤال‌ها در واتساپ</a></li>
+    </>}
+    sampleLabel="مثال کاربردی" next={hostedLink ? 'می‌خوای بازار هدفت رو بهتر بشناسی؟' : undefined}
+  >
+    <ProductOverview title="این دوره کجا به کارت می‌آد؟" description={video.overview} takeaways={video.outcomes}/>
+    <section id="topics" className="product-section">
+      <h2>سرفصل‌های دوره</h2>
+      <ol className="product-topics">{video.topics.map((topic, i) => <li key={topic}><span aria-hidden="true">{new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format(i + 1)}</span>{topic}</li>)}</ol>
+      <h3 className="product-groups-title">پنج گروه مشتری در مدل دوره</h3>
+      <p>این درصدها مدل آموزشی دوره‌اند؛ سهم هر گروه در کسب‌وکار تو ممکن است متفاوت باشد.</p>
+      <ul className="product-topics product-groups">{video.groups.map(group => <li key={group.name}>{group.name} <strong>{fa.format(group.share)}٪</strong></li>)}</ul>
+    </section>
+    <ProductSample kicker="مثال کاربردی از بازار" title={video.sample.title} example={video.sample.example} explanation={video.sample.explanation}/>
+    <ProductFAQ questions={video.faq.map(([question, answer]) => [question, answer] as const)}/>
+  </ProductPageLayout>;
 }
 
 export function VideoCourseReturn() {

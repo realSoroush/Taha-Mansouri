@@ -150,3 +150,8 @@
   .product-next .button { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { html:has(.course-product) { scroll-behavior: auto; } }
+
+.product-groups-title { margin-block: 22px 5px; font-size: 17px; }
+.product-groups li { justify-content: space-between; }
+.product-groups strong { color: var(--product-accent); white-space: nowrap; }
+.product-facts a { text-decoration: underline; text-underline-offset: 3px; }
