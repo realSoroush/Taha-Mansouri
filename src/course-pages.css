@@ -1,14 +1,4 @@
-.course-highlight{padding:80px 0}
-.course-highlight .eyebrow{color:#244d7c}
-.course-highlight .education-inner{display:block}
-.course-highlight h2{font-size:clamp(28px,3vw,38px)}
-.course-highlight p:not(.eyebrow){color:#536177;max-width:660px;font-size:16px;margin-top:18px;line-height:2.1}
-.course-highlight .pill{color:#536177;border-color:#b7c7ce}
-.education-actions{display:flex;align-items:center;gap:22px;margin-top:28px;flex-wrap:wrap}
-.course-highlight small{display:block;color:#536177;font-size:12px;margin-top:18px;line-height:1.9}
 #services .services-grid{grid-template-columns:repeat(2,1fr)}
 @media (max-width: 580px) {
   #services .services-grid { grid-template-columns: 1fr; }
-  .course-highlight { padding: 57px 0; }
-  .education-actions { gap: 17px; }
 }

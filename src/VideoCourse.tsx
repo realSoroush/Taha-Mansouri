@@ -2,17 +2,13 @@ import { ArrowUpLeft, BookOpen, Clock, Download, Film, Layers3, MessageCircle, U
 import video from './customer-segmentation.json';
 import pdf from './customer-objections.json';
 import { content } from './content';
+import { httpsHref } from './config';
 import { ProductFAQ, ProductOverview, ProductPageLayout, ProductSample } from './ProductPageLayout';
-import { coursePath, coursesPath, segmentationPath } from './course-paths';
+import { coursePath, coursePurchaseApi, segmentationPath } from './course-paths';
 
 const fa = new Intl.NumberFormat('fa-IR');
 const money = (price: number) => fa.format(price) + ' تومان';
-const hostedLink = (() => {
-  try {
-    const url = new URL(import.meta.env.VITE_SEGMENTATION_PAYMENT_LINK ?? '');
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
-  } catch { return ''; }
-})();
+const hostedLink = httpsHref(import.meta.env.VITE_SEGMENTATION_PAYMENT_LINK);
 
 function WhatsApp() {
   return <a className="button academy-support" href={content.contact.whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} aria-hidden="true"/> پشتیبانی واتساپ</a>;
@@ -119,7 +115,7 @@ export function VideoCourseReturn() {
           {videoDownloads.map(({ quality, size, label }) => <li key={quality}>
             <h2>{label} · <bdi>{quality}</bdi></h2>
             <p>{size} مگابایت · MP4</p>
-            <a className="button" href={'/api/course-purchase?action=external-video-download&quality=' + quality}><Download size={18} aria-hidden="true"/> دانلود {label}</a>
+            <a className="button" href={coursePurchaseApi + '?action=external-video-download&quality=' + quality}><Download size={18} aria-hidden="true"/> دانلود {label}</a>
           </li>)}
         </ul>
       </> : <p>دانلود این دوره هنوز فعال نشده است.</p>}

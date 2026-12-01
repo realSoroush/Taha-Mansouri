@@ -1,31 +1,30 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ArrowUpLeft, Download, Sparkles, FileText, Layers3, MessageSquareQuote } from 'lucide-react';
 import course from './customer-objections.json';
-import { coursePath } from './course-paths';
+import { coursePath, coursePurchaseApi as api } from './course-paths';
+import { httpsHref } from './config';
 import { content } from './content';
 import { ProductFAQ, ProductOverview, ProductPageLayout, ProductSample } from './ProductPageLayout';
 
 export const coursePrice = new Intl.NumberFormat('fa-IR').format(course.priceToman) + ' تومان';
-const api = '/api/course-purchase';
 const orderKey = 'taha-customer-objections-order';
-export const courseReturnPath = coursePath + 'return/';
-function externalCheckout() {
-  try {
-    const url = new URL(import.meta.env.VITE_COURSE_PAYMENT_LINK ?? '');
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
-  } catch { return ''; }
-}
-const paymentLink = externalCheckout();
+const paymentLink = httpsHref(import.meta.env.VITE_COURSE_PAYMENT_LINK);
 const checkoutEnabled = import.meta.env.VITE_COURSE_CHECKOUT_ENABLED === 'true';
 const externalDownloadEnabled = import.meta.env.VITE_COURSE_EXTERNAL_DOWNLOAD_ENABLED === 'true';
 const pageCount = new Intl.NumberFormat('fa-IR').format(course.pages);
-const orderPattern = /^[a-f0-9-]{36}$/;
+const orderPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
 async function call(action: string, order?: string, method = 'GET') {
   const query = new URLSearchParams({ action, ...(order ? { order } : {}) });
-  const response = await fetch(api + '?' + query, { method, cache: 'no-store' });
-  if (!response.ok) throw new Error(String(response.status));
-  return response.json();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 40000);
+  try {
+    const response = await fetch(api + '?' + query, { method, cache: 'no-store', signal: controller.signal });
+    if (!response.ok) throw new Error(String(response.status));
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function savedOrder() {

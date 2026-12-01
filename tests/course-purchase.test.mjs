@@ -22,6 +22,7 @@ test('checkout binds payment and download to the stored order and buyer', async 
     if (path.endsWith('/request.json')) {
       assert.equal(body.amount, 20000000);
       assert.equal(new URL(body.callback_url).origin, site);
+      assert.equal(new URL(body.callback_url).pathname, '/api/course-purchase/');
       return Response.json({ data: { code: 100, authority } });
     }
     if (path.endsWith('/verify.json')) {
@@ -66,7 +67,7 @@ test('checkout binds payment and download to the stored order and buyer', async 
   assert.match((await handle(callback + '&Status=OK')).headers.Location, /paid$/);
   assert.equal(verified, 2);
   assert.equal((await handle('action=download' + order)).code, 404);
-  const file = await handle('action=download' + order, 'GET', { cookie });
+  const file = await handle('action=download' + order, 'GET', { cookie: 'preferences=on;' + cookie });
   assert.equal(file.code, 303);
   assert.match(file.headers.Location, /download=customer-objections.pdf$/);
 });
@@ -80,14 +81,14 @@ test('temporary download is opt-in, GET-only, and signs only the course PDF with
     t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
   }
   const path = '/object/sign/course-downloads/customer-objections/guide-v5.pdf';
-  let fail = false;
+  let signingResult = path + '?token=test';
   const mock = t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(url, 'https://storage.example/storage/v1' + path);
     assert.equal(JSON.parse(init.body).expiresIn, 120);
     assert.equal(init.headers.apikey, 'sb_secret_test');
     assert.equal(init.headers.Authorization, undefined);
-    if (fail) return new Response(null, { status: 404 });
-    return Response.json({ signedURL: path + '?token=test' });
+    if (!signingResult) return new Response(null, { status: 404 });
+    return Response.json({ signedURL: signingResult });
   });
   async function download(method) {
     const out = { headers: {} };
@@ -104,8 +105,11 @@ test('temporary download is opt-in, GET-only, and signs only the course PDF with
   assert.equal(response.headers.Location, 'https://storage.example/storage/v1' + path + '?token=test&download=customer-objections.pdf');
   assert.equal(response.headers['Cache-Control'], 'private, no-store');
   assert.equal(mock.mock.callCount(), 1);
-  fail = true;
-  assert.equal((await download('GET')).headers.Location, '/courses/customer-objections/return/?download=unavailable');
+  const fallback = '/courses/customer-objections/return/?download=unavailable';
+  signingResult = path + '?token=';
+  assert.equal((await download('GET')).headers.Location, fallback);
+  signingResult = undefined;
+  assert.equal((await download('GET')).headers.Location, fallback);
 });
 
 test('video downloads redirect only to configured HTTPS files and do not need Supabase', async t => {
