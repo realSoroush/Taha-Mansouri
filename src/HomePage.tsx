@@ -13,8 +13,9 @@ export function HomePage() {
   const phoneLink = `tel:${c.contact.phone}`;
   return <main id="main">
       <section className="hero container" aria-labelledby="hero-title">
-        <div className="hero-copy"><h1 id="hero-title">{c.hero.lines.map((line, i) => <span key={i} className={i === 1 ? 'accent' : ''}>{line}</span>)}</h1><div className="hero-actions"><a href="#education" className="button">{c.hero.primaryCta}<ArrowUpLeft size={20}/></a><a href={c.hero.secondaryHref} className="text-link">{c.hero.secondaryCta}<ArrowDown size={18}/></a></div></div>
-        <div className="hero-visual has-video"><div className="portrait-frame"><HeroVideo/><span className="frame-corner"/></div><div className="visual-note"><span className="mini-symbol" aria-hidden="true"><MoveUpRight size={25}/></span><span>{c.hero.signature}</span></div><span className="vertical-label" lang="en">A CLEARER WAY FORWARD</span></div>
+        <div className="hero-copy"><h1 id="hero-title">{c.hero.lines.map((line, i) => <span key={i} className={i === 1 ? 'accent' : ''}>{line}</span>)}</h1></div>
+        <div className="hero-visual has-video"><div className="portrait-frame"><HeroVideo/><span className="frame-corner"/></div>
+          <div className="hero-actions"><a href="#education" className="button">{c.hero.primaryCta}<ArrowUpLeft size={20}/></a><a href={c.hero.secondaryHref} className="text-link">{c.hero.secondaryCta}<ArrowDown size={18}/></a></div><div className="visual-note"><span className="mini-symbol" aria-hidden="true"><MoveUpRight size={25}/></span><span>{c.hero.signature}</span></div><span className="vertical-label" lang="en">A CLEARER WAY FORWARD</span></div>
       </section>
       <section id="education" className="home-courses" aria-label="دوره‌های آموزشی">
         <CoursePurchaseBox kind="pdf" title="پاسخ به اعتراض‌های مشتری" priceToman={course.priceToman} href={coursePath}/>
