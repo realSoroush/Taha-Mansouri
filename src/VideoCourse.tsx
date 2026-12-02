@@ -2,7 +2,6 @@ import { ArrowUpLeft, BookOpen, Clock, Download, Film, Layers3, MessageCircle, U
 import video from './customer-segmentation.json';
 import pdf from './customer-objections.json';
 import { content } from './content';
-import { CoursePurchaseBox } from './CoursePurchaseBox';
 import { httpsHref } from './config';
 import { ProductFAQ, ProductOverview, ProductPageLayout, ProductSample } from './ProductPageLayout';
 import { coursePath, coursePurchaseApi, segmentationPath } from './course-paths';
@@ -22,21 +21,6 @@ function VideoCover() {
     <strong>دسته‌بندی<br/>مشتریان</strong>
     <small>آموزش فروش با {content.brand.name}</small>
   </div>;
-}
-
-export function VideoCoursePromo() {
-  return <section className="academy-promo" aria-labelledby="segmentation-promo-title">
-    <div className="container academy-promo-grid">
-      <div>
-        <p className="academy-label"><Film size={18} aria-hidden="true"/> آموزش ویدیویی فروش · {fa.format(video.durationMinutes)} دقیقه</p>
-        <h2 id="segmentation-promo-title">{video.title}</h2>
-        <p className="academy-subtitle">{video.subtitle}</p>
-        <p>{video.summary}</p>
-        <CoursePurchaseBox priceToman={video.priceToman} href={segmentationPath} label="خرید دورهٔ ویدیویی"/>
-      </div>
-      <a className="academy-cover-link" href={segmentationPath} aria-label={'مشاهدهٔ ' + video.title}><VideoCover/></a>
-    </div>
-  </section>;
 }
 
 export function CourseCatalog() {
