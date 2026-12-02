@@ -2,6 +2,7 @@ import { ArrowUpLeft, BookOpen, Clock, Download, Film, Layers3, MessageCircle, U
 import video from './customer-segmentation.json';
 import pdf from './customer-objections.json';
 import { content } from './content';
+import { CoursePurchaseBox } from './CoursePurchaseBox';
 import { httpsHref } from './config';
 import { ProductFAQ, ProductOverview, ProductPageLayout, ProductSample } from './ProductPageLayout';
 import { coursePath, coursePurchaseApi, segmentationPath } from './course-paths';
@@ -31,7 +32,7 @@ export function VideoCoursePromo() {
         <h2 id="segmentation-promo-title">{video.title}</h2>
         <p className="academy-subtitle">{video.subtitle}</p>
         <p>{video.summary}</p>
-        <a className="button" href={segmentationPath}>مشاهدهٔ دوره</a>
+        <CoursePurchaseBox priceToman={video.priceToman} href={segmentationPath} label="خرید دورهٔ ویدیویی"/>
       </div>
       <a className="academy-cover-link" href={segmentationPath} aria-label={'مشاهدهٔ ' + video.title}><VideoCover/></a>
     </div>
