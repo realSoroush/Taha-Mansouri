@@ -1,14 +1,18 @@
-import { ArrowUpLeft } from 'lucide-react';
+import { BookOpen, Film } from 'lucide-react';
 
 const priceFormat = new Intl.NumberFormat('fa-IR');
 
-export function CoursePurchaseBox({ priceToman, href, label }: {
+export function CoursePurchaseBox({ kind, title, priceToman, href }: {
+  kind: 'pdf' | 'video';
+  title: string;
   priceToman: number;
   href: string;
-  label: string;
 }) {
-  return <div className="home-course-buy">
-    <div><small>قیمت</small><strong>{priceFormat.format(priceToman)} <span>تومان</span></strong></div>
-    <a className="button" href={href + '#purchase'}>{label}<ArrowUpLeft size={18} aria-hidden="true"/></a>
-  </div>;
+  const Icon = kind === 'pdf' ? BookOpen : Film;
+  return <article className={`home-course home-course--${kind}`}>
+    <span className="home-course-kind"><Icon size={16} aria-hidden="true"/>{kind === 'pdf' ? 'راهنمای PDF' : 'دورهٔ ویدیویی'}</span>
+    <h2>{title}</h2>
+    <p className="home-course-price">{priceFormat.format(priceToman)} <span>تومان</span></p>
+    <a className="button" href={href + '#purchase'} aria-label={`خرید: ${title}`}>خرید</a>
+  </article>;
 }
